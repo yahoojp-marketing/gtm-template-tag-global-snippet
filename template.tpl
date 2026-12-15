@@ -76,6 +76,26 @@ ___TEMPLATE_PARAMETERS___
     "canBeEmptyString": true
   },
   {
+    "type": "SIMPLE_TABLE",
+    "name": "keys",
+    "displayName": "keys",
+    "simpleTableColumns": [
+      {
+        "defaultValue": "",
+        "displayName": "key",
+        "name": "key",
+        "type": "TEXT"
+      },
+      {
+        "defaultValue": "",
+        "displayName": "value",
+        "name": "value",
+        "type": "TEXT"
+      }
+    ],
+    "help": "カスタムパラメータです。"
+  },
+  {
     "type": "GROUP",
     "name": "Options",
     "displayName": "Advanced Matching",
@@ -140,14 +160,41 @@ const log = require('logToConsole');
 log('data =', data);
 
 const query = require('queryPermission');
+const makeTableMap = require('makeTableMap');
+const getType = require('getType');
+const Object = require('Object');
+const JSON = require('JSON');
 const createArgumentsQueue = require('createArgumentsQueue');
 const injectScript = require('injectScript');
 const url = 'https://tag.flvcdn.net/lytag.js';
 
 const onSuccess = () => {
   log('global snippet: Script loaded successfully.');
-  
+
   const lytag = createArgumentsQueue('lytag', 'lyDataLayer');
+
+  const keys = (() => {
+    if (!data.keys || data.keys.length === 0) return undefined;
+    const rawMap = makeTableMap(data.keys, 'key', 'value');
+    if (!rawMap) return undefined;
+
+    const parseArray = (value) => {
+      if (getType(value) !== 'string') return value;
+
+      if (value.charAt(0) !== '[') return value;
+
+      const parsedValue = JSON.parse(value);
+      if (getType(parsedValue) === 'array') return parsedValue;
+      return value;
+    };
+
+    const result = {};
+    Object.keys(rawMap).forEach(k => {
+      if (k) result[k] = parseArray(rawMap[k]);
+    });
+    return result;
+  })();
+
   const initConfig = {
     type: 'init',
     tagId: data.tagId,
@@ -171,6 +218,7 @@ const onSuccess = () => {
       label: data.label,
       isTest: data.isTest,
       isExternalTransmission: data.isExternalTransmission === true,
+      keys: keys,
     }
   };
   log('pageviewConfig =', pageviewConfig);
@@ -345,4 +393,3 @@ scenarios: []
 ___NOTES___
 
 Created on 2025/6/26 17:28:34
-
